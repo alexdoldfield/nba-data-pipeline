@@ -7,7 +7,7 @@ SELECT
     s.season_type,
     s.player_id,
     s.player_name,
-    t.abbreviation                              AS team,
+    COALESCE(s.team_abbreviation, t.abbreviation) AS team,
     s.age,
     s.gp,
     ROUND(s.min / NULLIF(s.gp, 0), 1)           AS mpg,
@@ -31,8 +31,8 @@ SELECT
     l.game_id,
     l.player_id,
     l.player_name,
-    t.abbreviation   AS team,
-    o.abbreviation   AS opponent,
+    COALESCE(l.team_abbreviation, t.abbreviation)      AS team,
+    COALESCE(l.opponent_abbreviation, o.abbreviation)  AS opponent,
     l.is_home,
     l.wl,
     l.min, l.pts, l.reb, l.ast, l.stl, l.blk, l.tov,
@@ -49,12 +49,16 @@ SELECT
     g.game_date,
     g.season,
     g.season_type,
-    h.abbreviation  AS home_team,
+    COALESCE(g.home_team_abbreviation, h.abbreviation)  AS home_team,
     g.home_pts,
-    a.abbreviation  AS away_team,
+    COALESCE(g.away_team_abbreviation, a.abbreviation)  AS away_team,
     g.away_pts,
-    w.abbreviation  AS winner
+    CASE g.winner_team_id
+        WHEN g.home_team_id THEN COALESCE(g.home_team_abbreviation, h.abbreviation)
+        WHEN g.away_team_id THEN COALESCE(g.away_team_abbreviation, a.abbreviation)
+    END             AS winner,
+    g.neutral_site
 FROM games g
 JOIN teams h      ON h.team_id = g.home_team_id
-JOIN teams a      ON a.team_id = g.away_team_id
-LEFT JOIN teams w ON w.team_id = g.winner_team_id;
+JOIN teams a      ON a.team_id = g.away_team_id;
+

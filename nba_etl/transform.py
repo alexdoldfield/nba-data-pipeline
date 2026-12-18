@@ -48,11 +48,19 @@ def is_home_game(matchup: str) -> bool:
 
 
 def add_matchup_fields(team_logs: pd.DataFrame, abbr_to_id: dict[str, int]) -> pd.DataFrame:
-    """Add is_home and opponent_team_id to normalized team or player game logs."""
+    """Add is_home, opponent_abbreviation and opponent_team_id to normalized game logs.
+
+    Abbreviations change when franchises move (SEA -> OKC, NJN -> BKN), so the
+    abbreviation -> id mapping found in the logs themselves (which use the names
+    of that season) takes priority over the current-day `abbr_to_id`.
+    """
     out = team_logs.copy()
+    mapping = dict(abbr_to_id)
+    if "team_abbreviation" in out.columns:
+        mapping.update(zip(out["team_abbreviation"], out["team_id"]))
     out["is_home"] = out["matchup"].map(is_home_game)
-    opponent_abbr = out["matchup"].str.split().str[-1]
-    out["opponent_team_id"] = opponent_abbr.map(abbr_to_id)
+    out["opponent_abbreviation"] = out["matchup"].str.split().str[-1]
+    out["opponent_team_id"] = out["opponent_abbreviation"].map(mapping)
     return out
 
 
@@ -74,6 +82,8 @@ def build_games(team_logs: pd.DataFrame) -> pd.DataFrame:
     logs["side_home"] = np.where(logs["neutral_site"], logs["team_id"] == lowest_id, logs["is_home"])
 
     cols = ["game_id", "team_id", "pts"]
+    if "team_abbreviation" in logs.columns:
+        cols.append("team_abbreviation")
     home = logs.loc[logs["side_home"], cols + ["season", "season_type", "game_date", "neutral_site"]]
     away = logs.loc[~logs["side_home"], cols]
     games = home.merge(away, on="game_id", suffixes=("_home", "_away"))
@@ -83,6 +93,8 @@ def build_games(team_logs: pd.DataFrame) -> pd.DataFrame:
             "team_id_away": "away_team_id",
             "pts_home": "home_pts",
             "pts_away": "away_pts",
+            "team_abbreviation_home": "home_team_abbreviation",
+            "team_abbreviation_away": "away_team_abbreviation",
         }
     )
     games["winner_team_id"] = np.where(
@@ -90,10 +102,10 @@ def build_games(team_logs: pd.DataFrame) -> pd.DataFrame:
     )
     # A game scheduled but not yet final has no points; leave the winner empty.
     games.loc[games["home_pts"].isna() | games["away_pts"].isna(), "winner_team_id"] = None
-    return games[
-        ["game_id", "season", "season_type", "game_date", "home_team_id",
-         "away_team_id", "home_pts", "away_pts", "winner_team_id", "neutral_site"]
-    ]
+    keep = ["game_id", "season", "season_type", "game_date", "home_team_id",
+            "away_team_id", "home_team_abbreviation", "away_team_abbreviation",
+            "home_pts", "away_pts", "winner_team_id", "neutral_site"]
+    return games[[c for c in keep if c in games.columns]]
 
 
 def merge_base_and_advanced(base: pd.DataFrame, advanced: pd.DataFrame, key: list[str]) -> pd.DataFrame:

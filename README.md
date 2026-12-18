@@ -2,26 +2,26 @@
 
 ![tests](https://github.com/alexdoldfield/nba-data-pipeline/actions/workflows/tests.yml/badge.svg)
 
-An ETL pipeline that pulls ten seasons of NBA statistics from [stats.nba.com](https://www.nba.com/stats) (through the [`nba_api`](https://github.com/swar/nba_api) package) and loads them into a normalized PostgreSQL warehouse that's ready for SQL analysis.
+An ETL pipeline that pulls 30 seasons of NBA statistics (1997-98 through today) from [stats.nba.com](https://www.nba.com/stats) (through the [`nba_api`](https://github.com/swar/nba_api) package) and loads them into a normalized PostgreSQL warehouse that's ready for SQL analysis.
 
 ## What's in the database
 
-A full load of 2017-18 through 2026-27 takes about 25 minutes and about 1,700 API calls.
+30 seasons, 1997-98 through 2026-27. The default load (last 10 seasons) takes about 25 minutes. The 20-season backfill takes about 25 more.
 
 | Table | Rows |
 |---|---:|
-| `player_game_logs` | 254,569 |
-| `team_game_logs` | 23,874 |
-| `games` | 11,937 |
+| `player_game_logs` | 771,142 |
+| `team_game_logs` | 74,320 |
+| `games` | 37,160 |
+| `player_season_stats` | 21,064 |
 | `draft_history` | 8,434 |
-| `player_season_stats` | 8,007 |
 | `players` | 5,202 |
-| `player_info` | 1,482 |
-| `team_season_stats` | 492 |
-| `standings` | 300 |
+| `player_info` | 2,885 |
+| `team_season_stats` | 1,405 |
+| `standings` | 893 |
 | `teams` | 30 |
 
-Row counts are as of December 2026, with the 2026-27 season in progress.
+Row counts are as of December 2026, with the 2026-27 season in progress. The lockout seasons (1998-99, 2011-12) and the COVID seasons (2019-20, 2020-21) have fewer games.
 
 ## Features
 
@@ -84,6 +84,7 @@ createdb nba                       # or create it in pgAdmin
 
 python -m nba_etl init-db          # create tables, indexes, views
 python -m nba_etl load             # last 10 seasons, all datasets (~30 min)
+python -m nba_etl load --seasons 1997-98:2016-17   # optional backfill (~25 min)
 python -m nba_etl status           # row counts and any failures
 ```
 
@@ -145,8 +146,9 @@ tests/                  pytest suite
 
 ## Design notes
 
-- **Season-wide endpoints over per-game endpoints.** `PlayerGameLogs` and `LeagueGameLog` return a whole season in one call, so ten seasons of box scores and season stats take about 200 requests instead of about 25,000. Only `player_info` needs one call per player, and it skips players it has already fetched.
+- **Season-wide endpoints over per-game endpoints.** `PlayerGameLogs` and `LeagueGameLog` return a whole season in one call, so 30 seasons of box scores and season stats take about 600 requests instead of about 25,000. Only `player_info` needs one call per player, and it skips players it has already fetched.
 - **`games` is derived, not fetched.** Each game appears twice in the team game log (once per team). The pipeline pairs the rows using the `vs.` / `@` matchup notation to get home team, away team and winner. Neutral-site games (international games, NBA Cup knockout rounds in Las Vegas) list both teams as `@`. They're kept with `neutral_site = true` rather than dropped.
+- **Team names as they were at the time.** Franchise IDs never change, but abbreviations do (SEA → OKC, NJN → BKN, NOH → NOP). Game logs and season stats store the abbreviation used that season, so a 2007 Sonics game reads `SEA`. The `teams` table holds the current identity.
 - **Base and advanced stats are merged** into one row per player-season, so queries don't need a self-join.
 - **Placeholder players.** If a game log references a player missing from `players`, a placeholder row is inserted first so foreign keys never fail a load.
 

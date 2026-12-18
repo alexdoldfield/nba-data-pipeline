@@ -72,6 +72,20 @@ def test_add_matchup_fields():
     assert out["opponent_team_id"].tolist() == [2, 1, 1, 2]
 
 
+def test_add_matchup_fields_resolves_historical_abbreviations():
+    # Seattle's id now belongs to OKC; 'SEA' is only known from the season's own logs.
+    logs = pd.DataFrame(
+        {
+            "team_id": [60, 1],
+            "team_abbreviation": ["SEA", "LAL"],
+            "matchup": ["SEA vs. LAL", "LAL @ SEA"],
+        }
+    )
+    out = add_matchup_fields(logs, {"OKC": 60, "LAL": 1})
+    assert out["opponent_team_id"].tolist() == [1, 60]
+    assert out["opponent_abbreviation"].tolist() == ["LAL", "SEA"]
+
+
 def test_build_games_pairs_home_and_away():
     games = build_games(add_matchup_fields(_team_logs(), {"LAL": 1, "BOS": 2})).set_index("game_id")
     assert games.loc["001", ["home_team_id", "away_team_id", "winner_team_id"]].tolist() == [1, 2, 1]

@@ -83,6 +83,8 @@ CREATE TABLE IF NOT EXISTS games (
     game_date        DATE NOT NULL,
     home_team_id     BIGINT NOT NULL REFERENCES teams (team_id),
     away_team_id     BIGINT NOT NULL REFERENCES teams (team_id),
+    home_team_abbreviation  TEXT,     -- as of that season, e.g. 'SEA'
+    away_team_abbreviation  TEXT,
     home_pts         INT,
     away_pts         INT,
     winner_team_id   BIGINT REFERENCES teams (team_id),
@@ -94,6 +96,8 @@ CREATE TABLE IF NOT EXISTS team_game_logs (
     game_id            TEXT NOT NULL REFERENCES games (game_id),
     team_id            BIGINT NOT NULL REFERENCES teams (team_id),
     opponent_team_id   BIGINT REFERENCES teams (team_id),
+    team_abbreviation      TEXT,      -- as of that season, e.g. 'SEA'
+    opponent_abbreviation  TEXT,
     season             TEXT NOT NULL,
     season_type        TEXT NOT NULL,
     game_date          DATE NOT NULL,
@@ -117,6 +121,8 @@ CREATE TABLE IF NOT EXISTS player_game_logs (
     player_id          BIGINT NOT NULL REFERENCES players (player_id),
     team_id            BIGINT NOT NULL REFERENCES teams (team_id),
     opponent_team_id   BIGINT REFERENCES teams (team_id),
+    team_abbreviation      TEXT,      -- as of that season, e.g. 'SEA'
+    opponent_abbreviation  TEXT,
     season             TEXT NOT NULL,
     season_type        TEXT NOT NULL,
     game_date          DATE NOT NULL,
@@ -148,6 +154,7 @@ CREATE TABLE IF NOT EXISTS player_season_stats (
     player_id     BIGINT NOT NULL REFERENCES players (player_id),
     player_name   TEXT,
     team_id       BIGINT,              -- last team that season
+    team_abbreviation  TEXT,         -- as of that season
     age           NUMERIC(4,1),
     gp INT, w INT, l INT, w_pct NUMERIC(5,3),
     min NUMERIC(8,2),
@@ -232,6 +239,19 @@ CREATE TABLE IF NOT EXISTS etl_runs (
     started_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
     finished_at   TIMESTAMPTZ
 );
+
+-- ---------------------------------------------------------------------------
+-- Migrations: columns added after the first release (no-ops on new databases)
+-- ---------------------------------------------------------------------------
+
+ALTER TABLE games            ADD COLUMN IF NOT EXISTS neutral_site BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE games            ADD COLUMN IF NOT EXISTS home_team_abbreviation TEXT;
+ALTER TABLE games            ADD COLUMN IF NOT EXISTS away_team_abbreviation TEXT;
+ALTER TABLE team_game_logs   ADD COLUMN IF NOT EXISTS team_abbreviation TEXT;
+ALTER TABLE team_game_logs   ADD COLUMN IF NOT EXISTS opponent_abbreviation TEXT;
+ALTER TABLE player_game_logs ADD COLUMN IF NOT EXISTS team_abbreviation TEXT;
+ALTER TABLE player_game_logs ADD COLUMN IF NOT EXISTS opponent_abbreviation TEXT;
+ALTER TABLE player_season_stats ADD COLUMN IF NOT EXISTS team_abbreviation TEXT;
 
 -- ---------------------------------------------------------------------------
 -- Indexes for common query patterns
